@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>可视化修改疾病</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        .mobile-container {
+            max-width: 414px;
+            margin: 0 auto;
+            background: #2a2a2a;
+            min-height: 100vh;
+            position: relative;
+            padding-bottom: 80px;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 20px 4px;
+            font-size: 15px;
+            font-weight: 600;
+            background: #f5f5f5;
+            color: #000;
+        }
+        .status-bar .time { font-size: 16px; font-weight: 700; }
+        .status-bar .icons { display: flex; gap: 6px; align-items: center; }
+        .status-bar .icons span { font-size: 14px; }
+        .battery { 
+            border: 1px solid #000; 
+            border-radius: 3px; 
+            padding: 2px 6px; 
+            font-size: 12px; 
+            font-weight: 700;
+            position: relative;
+        }
+        .battery::after {
+            content: '';
+            position: absolute;
+            right: -3px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 2px;
+            height: 6px;
+            background: #000;
+            border-radius: 0 1px 1px 0;
+        }
+        .nav-header {
+            background: #f5f5f5;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            position: relative;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .nav-header .back-btn {
+            font-size: 24px;
+            color: #333;
+            cursor: pointer;
+            width: 40px;
+        }
+        .nav-header .title-group {
+            text-align: center;
+            flex: 1;
+        }
+        .nav-header .title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+        .nav-header .more-btn {
+            font-size: 20px;
+            color: #333;
+            width: 40px;
+            text-align: right;
+            cursor: pointer;
+        }
+        .sub-nav {
+            background: #3a3a3a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            position: relative;
+        }
+        .sub-nav .back-arrow {
+            color: #c8e600;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .sub-nav .sub-title {
+            font-size: 18px;
+            font-weight: 500;
+            color: #fff;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .sub-nav .generate-btn {
+            background: #c8e600;
+            color: #1a1a1a;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .section-card {
+            background: #3a3a3a;
+            margin: 12px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #4a4a4a;
+        }
+        .section-header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+        }
+        .add-disease-btn {
+            background: #5a5a00;
+            color: #c8e600;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .arrow-up {
+            color: #999;
+            font-size: 14px;
+            transition: transform 0.3s;
+        }
+        .arrow-up.collapsed { transform: rotate(180deg); }
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            padding: 12px;
+            transition: all 0.3s ease;
+        }
+        .photo-grid.collapsed { display: none; }
+        .photo-item {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #4a4a4a;
+            aspect-ratio: 4/3;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .photo-item.active {
+            border-color: #c8e600;
+            box-shadow: 0 0 0 2px rgba(200, 230, 0, 0.3);
+        }
+        .photo-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .photo-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            font-size: 11px;
+            text-align: center;
+            padding: 4px 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .main-preview {
+            padding: 12px;
+            background: #2a2a2a;
+            display: none;
+        }
+        .main-preview.active { display: block; }
+        .preview-container {
+            position: relative;
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #1a1a1a;
+        }
+        .preview-container img {
+            width: 100%;
+            display: block;
+        }
+        .annotation-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .annotation-marker {
+            position: absolute;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(200, 230, 0, 0.9);
+            color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            pointer-events: auto;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .annotation-marker.selected {
+            background: #ff4444;
+            color: #fff;
+        }
+        .action-bar {
+            display: flex;
+            gap: 10px;
+            padding: 12px;
+            justify-content: center;
+        }
+        .action-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .action-btn.add { background: #c8e600; color: #1a1a1a; }
+        .action-btn.edit { background: #4a90d9; color: #fff; }
+        .action-btn.delete { background: #d94a4a; color: #fff; }
+        .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .disease-list {
+            padding: 0 12px 12px;
+            transition: all 0.3s ease;
+        }
+        .disease-list.collapsed { display: none; }
+        .disease-item {
+            background: #4a4a4a;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+        .disease-header {
+            display: flex;
+            align-items: center;
+            padding: 14px 16px;
+            cursor: pointer;
+            justify-content: space-between;
+        }
+        .disease-name-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .disease-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            flex-shrink: 0;
+        }
+        .disease-name {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .disease-count {
+            color: #999;
+            font-size: 14px;
+            margin-left: 4px;
+        }
+        .disease-arrow {
+            color: #999;
+            font-size: 12px;
+        }
+        .disease-detail {
+            padding: 0 16px 16px;
+            display: none;
+        }
+        .disease-detail.expanded { display: block; }
+        .tooth-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #5a5a5a;
+        }
+        .tooth-item:last-child { border-bottom: none; }
+        .tooth-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .tooth-checkbox {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #999;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .tooth-checkbox.checked {
+            background: #c8e600;
+            border-color: #c8e600;
+            color: #1a1a1a;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .tooth-position {
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .tooth-tag {
+            background: #5a5a00;
+            color: #c8e600;
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .tooth-thumb {
+            width: 60px;
+            height: 45px;
+            border-radius: 6px;
+            object-fit: cover;
+            background: #5a5a5a;
+        }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 414px;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 60px;
+            padding: 12px 0;
+            border-top: 1px solid #e0e0e0;
+            z-index: 100;
+        }
+        .bottom-nav .nav-arrow {
+            font-size: 28px;
+            color: #666;
+            cursor: pointer;
+            padding: 8px 20px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #3a3a3a;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 360px;
+            overflow: hidden;
+        }
+        .modal-header {
+            padding: 16px;
+            border-bottom: 1px solid #4a4a4a;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+        }
+        .modal-body {
+            padding: 16px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .modal-option {
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            background: #4a4a4a;
+            cursor: pointer;
+            text-align: center;
+            font-size: 15px;
+            transition: all 0.2s;
+        }
+        .modal-option:hover { background: #5a5a5a; }
+        .modal-option.selected {
+            background: #5a5a00;
+            color: #c8e600;
+            border: 1px solid #c8e600;
+        }
+        .modal-footer {
+            display: flex;
+            padding: 12px 16px;
+            gap: 10px;
+            border-top: 1px solid #4a4a4a;
+        }
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .modal-btn.cancel { background: #4a4a4a; color: #fff; }
+        .modal-btn.confirm { background: #c8e600; color: #1a1a1a; }
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            color: #fff;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 300;
+            display: none;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .batch-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: #c8e600;
+            color: #1a1a1a;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .batch-bar.active { display: flex; }
+        .batch-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .batch-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: none;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .batch-btn.add { background: #1a1a1a; color: #c8e600; }
+        .batch-btn.del { background: #d94a4a; color: #fff; }
+        .batch-btn.cancel { background: #666; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="mobile-container">
+        <div class="status-bar">
+            <span class="time">10:54</span>
+            <div class="icons">
+                <span>📶</span>
+                <span>📡</span>
+                <span class="battery">78</span>
+            </div>
+        </div>
+        <div class="nav-header">
+            <span class="back-btn">✕</span>
+            <div class="title-group">
+                <div class="title">可视化修改疾病</div>
+            </div>
+            <span class="more-btn">⋮⋮⋮</span>
+        </div>
+        <div class="sub-nav">
+            <span class="back-arrow">‹</span>
+            <span class="sub-title">修改报告</span>
+            <button class="generate-btn" onclick="generateReport()">生成报告</button>
+        </div>
+        <div class="batch-bar" id="batchBar">
+            <span>已选择 <b id="selectCount">0</b> 个牙位</span>
+            <div class="batch-actions">
+                <button class="batch-btn add" onclick="batchAdd()">新增疾病</button>
+                <button class="batch-btn del" onclick="batchDelete()">删除</button>
+                <button class="batch-btn cancel" onclick="cancelBatch()">取消</button>
+            </div>
+        </div>
+        <div class="section-card">
+            <div class="section-header" onclick="toggleSection(this)">
+                <div class="section-header-left">
+                    <span class="section-title">口内照预览</span>
+                    <button class="add-disease-btn" onclick="event.stopPropagation();openAddDisease()">新增疾病入口</button>
+                </div>
+                <span class="arrow-up">▲</span>
+            </div>
+            <div class="photo-grid" id="photoGrid">
+                <div class="photo-item" data-index="0" data-name="张大嘴巴上颌面" onclick="selectPhoto(this)">
+                    <img src="images/张大嘴巴上颌面.jpg" alt="张大嘴巴上颌面">
+                    <div class="photo-label">张大嘴巴上颌面</div>
+                </div>
+                <div class="photo-item" data-index="1" data-name="张大嘴巴下颌面" onclick="selectPhoto(this)">
+                    <img src="images/张大嘴巴下颌面.jpg" alt="张大嘴巴下颌面">
+                    <div class="photo-label">张大嘴巴下颌面</div>
+                </div>
+                <div class="photo-item" data-index="2" data-name="双颌微张左侧面" onclick="selectPhoto(this)">
+                    <img src="images/双颌微张左侧面.jpg" alt="双颌微张左侧面">
+                    <div class="photo-label">双颌微张左侧面</div>
+                </div>
+                <div class="photo-item" data-index="3" data-name="双颌微张正视图" onclick="selectPhoto(this)">
+                    <img src="images/双颌微张正视图.jpg" alt="双颌微张正视图">
+                    <div class="photo-label">双颌微张正视图</div>
+                </div>
+                <div class="photo-item" data-index="4" data-name="双颌微张右侧面" onclick="selectPhoto(this)">
+                    <img src="images/双颌微张右侧面.jpg" alt="双颌微张右侧面">
+                    <div class="photo-label">双颌微张右侧面</div>
+                </div>
+                <div class="photo-item" data-index="5" data-name="自然咬合左侧" onclick="selectPhoto(this)">
+                    <img src="images/自然咬合左侧.jpg" alt="自然咬合左侧">
+                    <div class="photo-label">自然咬合左侧</div>
+                </div>
+                <div class="photo-item" data-index="6" data-name="自然咬合正视图" onclick="selectPhoto(this)">
+                    <img src="images/自然咬合正视图.jpg" alt="自然咬合正视图">
+                    <div class="photo-label">自然咬合正视图</div>
+                </div>
+                <div class="photo-item" data-index="7" data-name="自然咬合右侧" onclick="selectPhoto(this)">
+                    <img src="images/自然咬合右侧.jpg" alt="自然咬合右侧">
+                    <div class="photo-label">自然咬合右侧</div>
+                </div>
+            </div>
+        </div>
+        <div class="main-preview" id="mainPreview">
+            <div class="preview-container" id="previewContainer">
+                <img id="previewImg" src="" alt="预览">
+                <div class="annotation-layer" id="annotationLayer"></div>
+            </div>
+            <div class="action-bar">
+                <button class="action-btn add" onclick="addDisease()">➕ 新增疾病</button>
+                <button class="action-btn edit" onclick="editDisease()">✏️ 修改疾病</button>
+                <button class="action-btn delete" onclick="deleteDisease()">🗑️ 删除疾病</button>
+            </div>
+        </div>
+        <div class="section-card">
+            <div class="section-header" onclick="toggleSection(this)">
+                <span class="section-title">疾病列表</span>
+                <span class="arrow-up">▲</span>
+            </div>
+            <div class="disease-list" id="diseaseList">
+                <div class="disease-item">
+                    <div class="disease-header" onclick="toggleDisease(this)">
+                        <div class="disease-name-group">
+                            <span class="disease-dot"></span>
+                            <span class="disease-name">牙列拥挤</span>
+                            <span class="disease-count">(5)</span>
+                        </div>
+                        <span class="disease-arrow">▼</span>
+                    </div>
+                    <div class="disease-detail expanded">
+                        <div class="tooth-item">
+                            <div class="tooth-info">
+                                <div class="tooth-checkbox" onclick="toggleCheckbox(this)"></div>
+                                <span class="tooth-position">牙位</span>
+                                <span class="tooth-tag">2-1</span>
+                            </div>
+                            <span style="color:#999;font-size:13px;margin-right:8px;">牙列拥挤</span>
+                            <img class="tooth-thumb" src="images/双颌微张左侧面.jpg" alt="">
+                        </div>
+                        <div class="tooth-item">
+                            <div class="tooth-info">
+                                <div class="tooth-checkbox" onclick="toggleCheckbox(this)"></div>
+                                <span class="tooth-position">牙位</span>
+                                <span class="tooth-tag">2-2</span>
+                            </div>
+                            <span style="color:#999;font-size:13px;margin-right:8px;">牙列拥挤</span>
+                            <img class="tooth-thumb" src="images/自然咬合正视图.jpg" alt="">
+                        </div>
+                        <div class="tooth-item">
+                            <div class="tooth-info">
+                                <div class="tooth-checkbox" onclick="toggleCheckbox(this)"></div>
+                                <span class="tooth-position">牙位</span>
+                                <span class="tooth-tag">2-3</span>
+                            </div>
+                            <span style="color:#999;font-size:13px;margin-right:8px;">牙列拥挤</span>
+                            <img class="tooth-thumb" src="images/自然咬合左侧.jpg" alt="">
+                        </div>
+                        <div class="tooth-item">
+                            <div class="tooth-info">
+                                <div class="tooth-checkbox" onclick="toggleCheckbox(this)"></div>
+                                <span class="tooth-position">牙位</span>
+                                <span class="tooth-tag">2-4</span>
+                            </div>
+                            <span style="color:#999;font-size:13px;margin-right:8px;">牙列拥挤</span>
+                            <img class="tooth-thumb" src="images/双颌微张正视图.jpg" alt="">
+                        </div>
+                        <div class="tooth-item">
+                            <div class="tooth-info">
+                                <div class="tooth-checkbox" onclick="toggleCheckbox(this)"></div>
+                                <span class="tooth-position">牙位</span>
+                                <span class="tooth-tag">2-5</span>
+                            </div>
+                            <span style="color:#999;font-size:13px;margin-right:8px;">牙列拥挤</span>
+                            <img class="tooth-thumb" src="images/自然咬合右侧.jpg" alt="">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="bottom-nav">
+            <span class="nav-arrow">‹</span>
+            <span class="nav-arrow">›</span>
+        </div>
+    </div>
+    <div class="modal" id="diseaseModal">
+        <div class="modal-content">
+            <div class="modal-header">选择疾病类型</div>
+            <div class="modal-body">
+                <div class="modal-option" onclick="selectDisease(this)">牙列拥挤</div>
+                <div class="modal-option" onclick="selectDisease(this)">牙列稀疏</div>
+                <div class="modal-option" onclick="selectDisease(this)">深覆盖</div>
+                <div class="modal-option" onclick="selectDisease(this)">反颌</div>
+                <div class="modal-option" onclick="selectDisease(this)">开颌</div>
+                <div class="modal-option" onclick="selectDisease(this)">牙齿扭转</div>
+                <div class="modal-option" onclick="selectDisease(this)">龋齿</div>
+                <div class="modal-option" onclick="selectDisease(this)">牙周炎</div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn cancel" onclick="closeModal()">取消</button>
+                <button class="modal-btn confirm" onclick="confirmDisease()">确定</button>
+            </div>
+        </div>
+    </div>
+    <div class="modal" id="toothModal">
+        <div class="modal-content">
+            <div class="modal-header">选择牙位</div>
+            <div class="modal-body" id="toothOptions">
+                <div class="modal-option" onclick="selectTooth(this)">1-1</div>
+                <div class="modal-option" onclick="selectTooth(this)">1-2</div>
+                <div class="modal-option" onclick="selectTooth(this)">1-3</div>
+                <div class="modal-option" onclick="selectTooth(this)">1-4</div>
+                <div class="modal-option" onclick="selectTooth(this)">1-5</div>
+                <div class="modal-option" onclick="selectTooth(this)">2-1</div>
+                <div class="modal-option" onclick="selectTooth(this)">2-2</div>
+                <div class="modal-option" onclick="selectTooth(this)">2-3</div>
+                <div class="modal-option" onclick="selectTooth(this)">2-4</div>
+                <div class="modal-option" onclick="selectTooth(this)">2-5</div>
+                <div class="modal-option" onclick="selectTooth(this)">3-1</div>
+                <div class="modal-option" onclick="selectTooth(this)">3-2</div>
+                <div class="modal-option" onclick="selectTooth(this)">3-3</div>
+                <div class="modal-option" onclick="selectTooth(this)">3-4</div>
+                <div class="modal-option" onclick="selectTooth(this)">3-5</div>
+                <div class="modal-option" onclick="selectTooth(this)">4-1</div>
+                <div class="modal-option" onclick="selectTooth(this)">4-2</div>
+                <div class="modal-option" onclick="selectTooth(this)">4-3</div>
+                <div class="modal-option" onclick="selectTooth(this)">4-4</div>
+                <div class="modal-option" onclick="selectTooth(this)">4-5</div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn cancel" onclick="closeToothModal()">取消</button>
+                <button class="modal-btn confirm" onclick="confirmTooth()">确定</button>
+            </div>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script>
+        let currentPhoto = null;
+        let selectedDisease = null;
+        let selectedTooth = null;
+        let batchMode = false;
+        let selectedTeeth = [];
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+        function toggleSection(header) {
+            const arrow = header.querySelector('.arrow-up');
+            const card = header.parentElement;
+            const body = card.querySelector('.photo-grid, .disease-list');
+            if (body) {
+                body.classList.toggle('collapsed');
+                arrow.classList.toggle('collapsed');
+                arrow.textContent = body.classList.contains('collapsed') ? '▼' : '▲';
+            }
+        }
+        function toggleDisease(header) {
+            const detail = header.nextElementSibling;
+            const arrow = header.querySelector('.disease-arrow');
+            if (detail) {
+                detail.classList.toggle('expanded');
+                arrow.textContent = detail.classList.contains('expanded') ? '▲' : '▼';
+            }
+        }
+        function selectPhoto(el) {
+            document.querySelectorAll('.photo-item').forEach(p => p.classList.remove('active'));
+            el.classList.add('active');
+            currentPhoto = el.dataset.name;
+            const img = el.querySelector('img').src;
+            document.getElementById('previewImg').src = img;
+            document.getElementById('mainPreview').classList.add('active');
+            loadAnnotations(currentPhoto);
+        }
+        function loadAnnotations(photoName) {
+            const layer = document.getElementById('annotationLayer');
+            layer.innerHTML = '';
+            if (photoName === '双颌微张左侧面') {
+                createMarker(45, 35, 'A');
+            } else if (photoName === '自然咬合正视图') {
+                createMarker(50, 40, 'B');
+            }
+        }
+        function createMarker(x, y, label) {
+            const layer = document.getElementById('annotationLayer');
+            const marker = document.createElement('div');
+            marker.className = 'annotation-marker';
+            marker.style.left = x + '%';
+            marker.style.top = y + '%';
+            marker.textContent = label;
+            marker.onclick = function(e) {
+                e.stopPropagation();
+                if (batchMode) {
+                    this.classList.toggle('selected');
+                    updateBatchCount();
+                } else {
+                    showToast('点击了标注: ' + label);
+                }
+            };
+            layer.appendChild(marker);
+        }
+        document.getElementById('previewContainer').addEventListener('click', function(e) {
+            if (e.target === this || e.target.id === 'previewImg') {
+                if (batchMode) return;
+                openAddDisease();
+            }
+        });
+        function openAddDisease() {
+            document.getElementById('diseaseModal').classList.add('active');
+        }
+        function addDisease() {
+            if (!currentPhoto) { showToast('请先选择口内照'); return; }
+            openAddDisease();
+        }
+        function selectDisease(el) {
+            document.querySelectorAll('#diseaseModal .modal-option').forEach(o => o.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedDisease = el.textContent;
+        }
+        function closeModal() {
+            document.getElementById('diseaseModal').classList.remove('active');
+            selectedDisease = null;
+        }
+        function confirmDisease() {
+            if (!selectedDisease) { showToast('请选择疾病类型'); return; }
+            closeModal();
+            document.getElementById('toothModal').classList.add('active');
+        }
+        function selectTooth(el) {
+            document.querySelectorAll('#toothModal .modal-option').forEach(o => o.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedTooth = el.textContent;
+        }
+        function closeToothModal() {
+            document.getElementById('toothModal').classList.remove('active');
+            selectedTooth = null;
+        }
+        function confirmTooth() {
+            if (!selectedTooth) { showToast('请选择牙位'); return; }
+            closeToothModal();
+            showToast('已添加: ' + selectedDisease + ' - 牙位' + selectedTooth);
+            if (currentPhoto) {
+                const markers = document.querySelectorAll('.annotation-marker');
+                createMarker(30 + Math.random() * 40, 30 + Math.random() * 40, String.fromCharCode(65 + markers.length));
+            }
+        }
+        function editDisease() {
+            if (!currentPhoto) { showToast('请先选择口内照'); return; }
+            showToast('进入编辑模式，点击标注可修改');
+        }
+        function deleteDisease() {
+            if (!currentPhoto) { showToast('请先选择口内照'); return; }
+            showToast('进入删除模式，点击标注可删除');
+        }
+        function toggleCheckbox(el) {
+            el.classList.toggle('checked');
+            if (el.classList.contains('checked')) {
+                el.textContent = '✓';
+            } else {
+                el.textContent = '';
+            }
+            updateBatchState();
+        }
+        function updateBatchState() {
+            const checked = document.querySelectorAll('.tooth-checkbox.checked');
+            const bar = document.getElementById('batchBar');
+            if (checked.length > 0) {
+                bar.classList.add('active');
+                document.getElementById('selectCount').textContent = checked.length;
+                batchMode = true;
+            } else {
+                bar.classList.remove('active');
+                batchMode = false;
+            }
+        }
+        function updateBatchCount() {
+            const selected = document.querySelectorAll('.annotation-marker.selected');
+            document.getElementById('selectCount').textContent = selected.length;
+        }
+        function batchAdd() {
+            openAddDisease();
+        }
+        function batchDelete() {
+            const selected = document.querySelectorAll('.annotation-marker.selected, .tooth-checkbox.checked');
+            if (selected.length === 0) { showToast('请先选择要删除的项目'); return; }
+            if (confirm('确定删除选中的 ' + selected.length + ' 个项目吗？')) {
+                selected.forEach(el => {
+                    if (el.classList.contains('annotation-marker')) el.remove();
+                    else {
+                        el.classList.remove('checked');
+                        el.textContent = '';
+                    }
+                });
+                cancelBatch();
+                showToast('删除成功');
+            }
+        }
+        function cancelBatch() {
+            document.querySelectorAll('.tooth-checkbox.checked').forEach(el => {
+                el.classList.remove('checked');
+                el.textContent = '';
+            });
+            document.querySelectorAll('.annotation-marker.selected').forEach(el => {
+                el.classList.remove('selected');
+            });
+            document.getElementById('batchBar').classList.remove('active');
+            batchMode = false;
+        }
+        function generateReport() {
+            showToast('正在生成报告...');
+            setTimeout(() => showToast('报告生成成功！'), 1500);
+        }
+        window.onload = function() {
+            document.querySelector('.photo-item').click();
+        };
+    </script>
+</body>
+</html>
